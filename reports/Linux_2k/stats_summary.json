@@ -1,0 +1,57 @@
+{
+  "bucket_minutes": 60,
+  "rolling_window": 15,
+  "n_buckets": 1001,
+  "alert_threshold": 10,
+  "descriptive": {
+    "mean": 0.4885,
+    "median": 0.0,
+    "std": 3.4739,
+    "variance": 12.068,
+    "min": 0,
+    "p95": 1.0,
+    "max": 90,
+    "skewness": 18.261,
+    "dispersion_ratio": 24.7
+  },
+  "spc": {
+    "z_threshold": 3.0,
+    "ucl_2sigma": 7.44,
+    "ucl_3sigma": 10.91,
+    "anomalies_2sigma": 30,
+    "anomalies_3sigma": 6,
+    "empirical_p_ge_threshold": 0.027
+  },
+  "poisson": {
+    "lambda_global": 0.4885,
+    "lambda_baseline": 0.3166,
+    "p_ge_threshold_global": 0.0,
+    "p_ge_threshold_baseline": 0.0
+  },
+  "monte_carlo": {
+    "n_simulations": 10000,
+    "seed": 42,
+    "baseline_lambda": 0.3166,
+    "mean_simulated_peak": 3.29,
+    "p95_simulated_peak": 4.0,
+    "p99_simulated_peak": 5.0,
+    "observed_peak": 90,
+    "p_any_bucket_ge_threshold": 0.0,
+    "p_peak_ge_observed": 0.0
+  },
+  "and_or_ip_risk": {
+    "n_ips": 47,
+    "event_a_label": "weighted_tries >= 10",
+    "event_b_label": "uniq_users >= 3",
+    "vol_threshold": 10,
+    "users_threshold": 3,
+    "count_a": 27,
+    "count_b": 0,
+    "count_and": 0,
+    "count_or": 27,
+    "p_a": 0.5745,
+    "p_b": 0.0,
+    "p_and": 0.0,
+    "p_or": 0.5745
+  }
+}
