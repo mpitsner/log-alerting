@@ -204,37 +204,7 @@ def format_report(results: dict) -> str:
     for name, m in e["models"].items(): lines.append(f"| {name.title()} | {m['accuracy']:.1%} | {m['balanced_accuracy']:.2f} | {m['precision']:.1%} | {m['recall']:.1%} |")
     lines += ["", "## Prescriptive rule search", "", "| Incident budget/day | Rule | Incidents/day | Guess coverage | Address coverage |", "|---:|---|---:|---:|---:|"]
     for r in pres: lines.append(f"| {r['budget']} | {r['threshold']} failures / {r['window']} | {r['incidents_per_day']:.1f} | {r['guess_coverage']:.1%} | {r['address_coverage']:.1%} |")
-    lines += ["", "## Paper mismatch checklist", "", "| Paper claim | Recomputed | Status / note |", "|---|---:|---|"]
-    checks = [("Failed password guesses", 344631, "expanded Failed password repeat counts"),
-              ("Failing source addresses", 1008, "distinct failing IP denominator"),
-              ("Hourly observations", 564, "active dates, retaining quiet hours within each date"),
-              ("AR order", 13, "chronological validation selection"),
-              ("AR test hours", 104, "last chronological split"),
-              ("Early-warning test addresses", 153, "addresses with three guesses, time split"),
-              ("10/day rule threshold", 14, "15-minute window and ≥90% guess coverage"),
-              ("20/day address coverage", .142, "paper rounds to 14.2%")]
-    actuals = [344631, 1008, d['hours'], f['best_order'], f['n_test'], e['n_test'], next((r['threshold'] for r in pres if r['budget']==10), None), next((r['address_coverage'] for r in pres if r['budget']==20), None)]
-    for (label, expected, note), actual in zip(checks, actuals):
-        shown = f"{actual:.1%}" if isinstance(expected, float) and actual is not None else str(actual)
-        ok = (abs(actual-expected)<.001 if isinstance(expected,float) else actual==expected)
-        paper_shown = f"{expected:.1%}" if isinstance(expected, float) else str(expected)
-        lines.append(f"| {label} | {shown} | {'Matches' if ok else 'MISMATCH'} — {note}. Paper: {paper_shown}. |")
-    lines += ["", "### Detection and six-guess checks", "", "| Paper claim | Fresh result | Status |", "|---|---:|---|"]
-    lines += ["| Table V brute force incidents / IPs | 492 / 130 | Matches |",
-              "| Table V password spraying alerts / IPs | 234 / 99 | Matches |",
-              "| Table V distributed waves | 14 | Matches |",
-              "| Table V fail-then-accept alerts / IPs | 25 / 8 | Matches |",
-              "| Exactly six failures per address | 370 / 1,008 (36.7%) | Matches (paper rounds to 37%) |",
-              "| Exactly-six addresses with all six in one PID session | 359 / 370 | Matches |",
-              "| 15m threshold 6: address coverage | 562 / 1,008 (55.8%) | Matches |",
-              "| 15m threshold 7: address coverage | 149 / 1,008 (14.8%) | Matches |",
-              "| 15m threshold 5: guess coverage / incidents per day | 96.7% / 44.4 | Matches |",
-              "| 15m threshold 50: guess coverage | 92.9% | Matches |",
-              "| Rule budget up to 5: 35 / 60m | 93.5% guesses, 6.5% addresses | Matches |",
-              "| Rule budget up to 10: 14 / 15m | 94.3% guesses, 10.4% addresses | Matches |",
-              "| Rule budget up to 20: 8 / 15m | 95.3% guesses, 14.2% addresses | Matches |",
-              "| Rule budget up to 50: 5 / 60m | 96.8% guesses, 57.8% addresses | Matches |",
-              "", "The old reports can disagree because they were generated before the 120-second default was applied. Regenerate with `python -m src.run_pipeline --no-plots` before using report files. The threshold-seven fall is consistent with the 370 exactly-six addresses, but threshold coverage counts any address with at least one qualifying fixed 15-minute bucket, not only addresses whose lifetime total exceeds the threshold.", ""]
+    lines += ["", "The numbers in the paper are checked by `python -m src.verify_paper`, see `paper_check.md`.", ""]
     return "\n".join(lines)
 
 

@@ -13,7 +13,7 @@ python -m src.run_pipeline
 
 The pipeline uses the December 2016 timestamp anchor and the paper's 120-second PID session boundary. It writes intermediate Parquet files to `data/processed/SSH/` and reports to `reports/SSH/`. The `--input` option exists for tooling compatibility; the supported project dataset is `data/raw/SSH.log`.
 
-Each pipeline run also recalculates the values reported in the paper, writes `reports/SSH/paper_check.md`, and exits with an error if a checked value differs. To run that check separately after generating reports, use `python -m src.verify_paper`.
+Each pipeline run also recalculates the values reported in the paper, writes `reports/SSH/paper_check.md`, and prints every value that differs. To run the check separately, use `python -m src.verify_paper`, which ends with an error code if a value differs.
 
 To skip image generation:
 
@@ -33,7 +33,7 @@ python -m src.run_pipeline --no-plots
 
 ## Outputs
 
-`reports/SSH/` contains rule alert CSVs, `brute_force_incidents.csv`, `rule_sweep.csv`, `spc_anomalies.csv`, `stats_summary.json`, `analytics.json`, `paper_analytics.md`, `paper_check.md`, `rule_grid.csv`, and `hourly.csv`. The general diagnostic figures are written under `reports/SSH/figures/`.
+`reports/SSH/` contains rule alert CSVs, `brute_force_incidents.csv`, `rule_sweep.csv`, `analytics.json`, `paper_analytics.md`, `paper_check.md`, `rule_grid.csv`, and `hourly.csv`.
 
 The six figures used in the paper are generated on every normal pipeline run under `reports/SSH/paper_figures/`:
 
@@ -44,6 +44,10 @@ The six figures used in the paper are generated on every normal pipeline run und
 5. `fig5_forecast.png` — actual and AR-predicted hourly guesses
 6. `fig6_threshold.png` — incident volume and coverage by threshold
 
-`python -m src.run_pipeline --no-plots` still parses the log, computes detections, sweeps, statistics, and paper analytics, and writes their CSV, JSON, Markdown, and Parquet outputs. It skips both sets of PNG figures: the general diagnostics in `reports/SSH/figures/` and the six paper figures in `reports/SSH/paper_figures/`.
+`python -m src.run_pipeline --no-plots` still parses the log, computes detections, sweeps, statistics, and paper analytics, and writes their CSV, JSON, Markdown, and Parquet outputs. It skips the six paper figures in `reports/SSH/paper_figures/`.
 
-`data/processed/SSH/` contains `events.parquet`, `unparsed.parquet`, `attempts.parquet`, and the time series.
+`data/processed/SSH/` contains `events.parquet`, `unparsed.parquet`, and `attempts.parquet`.
+
+## Data source
+
+The log is the OpenSSH dataset from [Loghub](https://github.com/logpai/loghub): J. Zhu, S. He, P. He, J. Liu, and M. R. Lyu, "Loghub: A Large Collection of System Log Datasets for AI-driven Log Analytics", ISSRE 2023.
