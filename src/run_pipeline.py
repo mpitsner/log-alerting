@@ -15,6 +15,7 @@ from src.evaluate import format_actionable_summary, format_sweep_summary, sweep_
 from src.parse import parse_openssh_log
 from src.analytics import main as run_paper_analytics
 from src.paper_figures import main as run_paper_figures
+from src.verify_paper import main as verify_paper
 
 
 def main() -> None:
@@ -95,6 +96,9 @@ def main() -> None:
         if not args.no_plots:
             print("\n=== 8. Generating paper figures ===")
             run_paper_figures()
+        print("\n=== 9. Verifying paper numbers ===")
+        sys.argv = [old_argv[0], "--input", str(args.input), "--processed-dir", str(processed_dir), "--reports-dir", str(reports_dir)]
+        verify_paper()
     finally:
         sys.argv = old_argv
 
