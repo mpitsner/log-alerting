@@ -41,13 +41,13 @@ def plot_attack_timeline(
     rw = results["rolling_window"]
     ucl = results["spc"]["ucl_3sigma"]
     ts = series["bucket"].to_list()
-    tries = series["weighted_tries"].to_numpy()
+    tries = series["attempts"].to_numpy()
     rolling = series["rolling_mean"].to_numpy()
     is_anom = series["is_spc_anomaly"].to_numpy()
 
     fig, ax = plt.subplots(figsize=(11, 4.8))
     width_days = (bm / 1440.0) * 0.85
-    ax.bar(ts, tries, width=width_days, color=LIGHT_BLUE, alpha=0.75, label=f"Failed tries / {bm}m")
+    ax.bar(ts, tries, width=width_days, color=LIGHT_BLUE, alpha=0.75, label=f"Failed attempts / {bm}m")
     ax.plot(ts, rolling, color=DARK, linewidth=2.0, label=f"{rw}-bucket rolling mean")
     ax.axhline(ucl, color=RED, linestyle="--", linewidth=1.4, label=f"SPC UCL (μ + 3σ = {ucl:.1f})")
 
@@ -78,7 +78,7 @@ def plot_attack_timeline(
 
     ax.set_title(f"SSH Failed Attempts Timeline with Rolling Mean & ±3σ Control Limit ({bm}m buckets)", fontsize=12, fontweight="bold")
     ax.set_xlabel("Timestamp")
-    ax.set_ylabel(f"Weighted failed tries per {bm}m")
+    ax.set_ylabel(f"Failed attempts per {bm}m")
     locator = mdates.AutoDateLocator()
     ax.xaxis.set_major_locator(locator)
     ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
@@ -96,7 +96,7 @@ def plot_distribution_poisson(
 ) -> None:
     """Two-panel histogram: full empirical distribution & zoomed observed vs. Poisson(lambda)."""
     bm = results["bucket_minutes"]
-    vals = series["weighted_tries"].to_numpy()
+    vals = series["attempts"].to_numpy()
     mean = results["descriptive"]["mean"]
     median = results["descriptive"]["median"]
     ucl = results["spc"]["ucl_3sigma"]
@@ -114,7 +114,7 @@ def plot_distribution_poisson(
     ax1.axvline(median, color=GREEN, linestyle="-.", linewidth=1.5, label=f"Median = {median:.1f}")
     ax1.axvline(ucl, color=RED, linestyle=":", linewidth=1.6, label=f"μ + 3σ = {ucl:.1f}")
     ax1.set_title(f"Full Distribution (log scale, Var/Mean = {disp:.1f}×)", fontsize=11, fontweight="bold")
-    ax1.set_xlabel(f"Weighted failed tries per {bm}m")
+    ax1.set_xlabel(f"Failed attempts per {bm}m")
     ax1.set_ylabel("Number of buckets (log scale)")
     ax1.legend(frameon=True, facecolor="white", framealpha=0.9, fontsize=8.5)
     _style_ax(ax1)
@@ -131,7 +131,7 @@ def plot_distribution_poisson(
     ax2.plot(ks, p_base, marker="o", markersize=4, color=GREEN, linewidth=1.8, label=f"Poisson baseline (λ={lam_base:.2f})")
     ax2.plot(ks, p_glob, marker="s", markersize=3.5, color=ORANGE, linestyle="--", linewidth=1.5, label=f"Poisson global (λ={lam_glob:.2f})")
     ax2.set_title(f"Empirical vs. Poisson PMF (zoomed 0–{k_max})", fontsize=11, fontweight="bold")
-    ax2.set_xlabel(f"Weighted failed tries k per {bm}m")
+    ax2.set_xlabel(f"Failed attempts k per {bm}m")
     ax2.set_ylabel("Probability P(X = k)")
     ax2.legend(frameon=True, facecolor="white", framealpha=0.9, fontsize=8.5)
     _style_ax(ax2)
@@ -158,14 +158,14 @@ def plot_offender_risk_scatter(
     ip_df = (
         fails.group_by("ip")
         .agg(
-            weighted_tries=pl.col("weight").sum(),
+            attempts=pl.len(),
             uniq_users=pl.col("user").drop_nulls().n_unique(),
         )
-        .sort("weighted_tries", descending=True)
+        .sort("attempts", descending=True)
     )
 
     users = ip_df["uniq_users"].to_numpy()
-    tries = ip_df["weighted_tries"].to_numpy()
+    tries = ip_df["attempts"].to_numpy()
     ips = ip_df["ip"].to_list()
     is_bf = np.array([ip in bf_ips for ip in ips])
 
@@ -196,7 +196,7 @@ def plot_offender_risk_scatter(
             label=f"Triggered BF alert ({int(np.sum(is_bf))})",
         )
 
-    ax.axhline(vol_thr, color=ORANGE, linestyle="--", linewidth=1.3, label=f"Event A: tries ≥ {vol_thr}")
+    ax.axhline(vol_thr, color=ORANGE, linestyle="--", linewidth=1.3, label=f"Event A: attempts ≥ {vol_thr}")
     ax.axvline(user_thr, color=BLUE, linestyle="--", linewidth=1.3, label=f"Event B: users ≥ {user_thr}")
 
     ax.set_yscale("log")
@@ -216,7 +216,7 @@ def plot_offender_risk_scatter(
     )
     ax.set_title(f"Attacker IP Risk Profile (AND / OR Quadrants)\n{subtitle}", fontsize=11.5, fontweight="bold")
     ax.set_xlabel("Distinct targeted usernames (slight horizontal jitter)")
-    ax.set_ylabel("Total weighted failed tries (log scale)")
+    ax.set_ylabel("Total failed attempts (log scale)")
     ax.set_xlim(left=max(-0.5, float(users_j.min()) - 0.8), right=float(users_j.max()) + max(2.0, float(users_j.max()) * 0.18))
     ax.legend(loc="lower right", frameon=True, facecolor="white", framealpha=0.9, fontsize=8.5)
     _style_ax(ax)
@@ -251,7 +251,7 @@ def plot_rule_sweep_tradeoff(sweep_df: pl.DataFrame, out_path: Path) -> None:
 
     ax2.set_title("Failed-Attempt Coverage vs. Threshold", fontsize=11, fontweight="bold")
     ax2.set_xlabel("Threshold (min weighted tries)")
-    ax2.set_ylabel("Share of failed tries captured (%)")
+    ax2.set_ylabel("Share of failed attempts captured (%)")
     ax2.set_ylim(0, 100)
     ax2.legend(frameon=True, facecolor="white", framealpha=0.9)
     _style_ax(ax2)
@@ -295,11 +295,11 @@ def plot_monte_carlo_peak(results: dict[str, Any], out_path: Path) -> None:
     )
 
     ax.set_title(
-        f"Monte Carlo Null Test: Peak Failed Tries per {bm}m Under Quiet Poisson(λ={lam:.2f})",
+        f"Monte Carlo Null Test: Peak Failed Attempts per {bm}m Under Quiet Poisson(λ={lam:.2f})",
         fontsize=11.5,
         fontweight="bold",
     )
-    ax.set_xlabel(f"Maximum failed tries in {results['n_buckets']:,} simulated {bm}m buckets")
+    ax.set_xlabel(f"Maximum failed attempts in {results['n_buckets']:,} simulated {bm}m buckets")
     ax.set_ylabel("Simulation count")
     ax.legend(loc="upper center", frameon=True, facecolor="white", framealpha=0.9, fontsize=8.5)
     _style_ax(ax)

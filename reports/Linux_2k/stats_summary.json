@@ -41,7 +41,7 @@
   },
   "and_or_ip_risk": {
     "n_ips": 47,
-    "event_a_label": "weighted_tries >= 10",
+    "event_a_label": "attempts >= 10",
     "event_b_label": "uniq_users >= 3",
     "vol_threshold": 10,
     "users_threshold": 3,

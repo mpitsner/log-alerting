@@ -43,19 +43,20 @@ def collapse_attempts(
         attempts_df = accepted.sort("ts")
     else:
         grouped_failures = (
-            failures.sort(["ip", "port", "pid", "ts"])
+            failures.sort(["ip", "pid", "ts"])
             .with_columns(
                 (
-                    (pl.col("ts").diff().over(["ip", "port", "pid"]) > pl.duration(seconds=gap_seconds))
+                    (pl.col("ts").diff().over(["ip", "pid"]) > pl.duration(seconds=gap_seconds))
                     .fill_null(True)
                 ).alias("new_attempt")
             )
             .with_columns(
-                pl.col("new_attempt").cum_sum().over(["ip", "port", "pid"]).alias("attempt_id")
+                pl.col("new_attempt").cum_sum().over(["ip", "pid"]).alias("attempt_id")
             )
-            .group_by(["ip", "port", "pid", "attempt_id"])
+            .group_by(["ip", "pid", "attempt_id"])
             .agg(
                 ts=pl.col("ts").min(),
+                port=pl.col("port").drop_nulls().first(),
                 user=pl.col("user").drop_nulls().first(),
                 invalid_user=pl.col("invalid_user").any(),
                 auth_method=pl.col("auth_method").drop_nulls().first(),

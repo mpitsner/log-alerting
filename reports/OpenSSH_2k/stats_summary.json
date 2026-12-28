@@ -4,54 +4,54 @@
   "n_buckets": 250,
   "alert_threshold": 10,
   "descriptive": {
-    "mean": 4.54,
+    "mean": 2.08,
     "median": 0.0,
-    "std": 13.5611,
-    "variance": 183.9044,
+    "std": 6.3044,
+    "variance": 39.7456,
     "min": 0,
-    "p95": 40.85,
-    "max": 69,
-    "skewness": 3.404,
-    "dispersion_ratio": 40.51
+    "p95": 18.1,
+    "max": 31,
+    "skewness": 3.513,
+    "dispersion_ratio": 19.11
   },
   "spc": {
     "z_threshold": 3.0,
-    "ucl_2sigma": 31.66,
-    "ucl_3sigma": 45.22,
-    "anomalies_2sigma": 16,
+    "ucl_2sigma": 14.69,
+    "ucl_3sigma": 20.99,
+    "anomalies_2sigma": 14,
     "anomalies_3sigma": 12,
-    "empirical_p_ge_threshold": 0.092
+    "empirical_p_ge_threshold": 0.084
   },
   "poisson": {
-    "lambda_global": 4.54,
-    "lambda_baseline": 1.8151,
-    "p_ge_threshold_global": 0.018038,
-    "p_ge_threshold_baseline": 2.1e-05
+    "lambda_global": 2.08,
+    "lambda_baseline": 0.7899,
+    "p_ge_threshold_global": 6.4e-05,
+    "p_ge_threshold_baseline": 0.0
   },
   "monte_carlo": {
     "n_simulations": 10000,
     "seed": 42,
-    "baseline_lambda": 1.8151,
-    "mean_simulated_peak": 6.6,
-    "p95_simulated_peak": 8.0,
-    "p99_simulated_peak": 9.0,
-    "observed_peak": 69,
-    "p_any_bucket_ge_threshold": 0.0045,
+    "baseline_lambda": 0.7899,
+    "mean_simulated_peak": 4.23,
+    "p95_simulated_peak": 5.0,
+    "p99_simulated_peak": 6.0,
+    "observed_peak": 31,
+    "p_any_bucket_ge_threshold": 0.0,
     "p_peak_ge_observed": 0.0
   },
   "and_or_ip_risk": {
     "n_ips": 26,
-    "event_a_label": "weighted_tries >= 10",
+    "event_a_label": "attempts >= 10",
     "event_b_label": "uniq_users >= 3",
     "vol_threshold": 10,
     "users_threshold": 3,
-    "count_a": 9,
+    "count_a": 7,
     "count_b": 9,
     "count_and": 7,
-    "count_or": 11,
-    "p_a": 0.3462,
+    "count_or": 9,
+    "p_a": 0.2692,
     "p_b": 0.3462,
     "p_and": 0.2692,
-    "p_or": 0.4231
+    "p_or": 0.3462
   }
 }

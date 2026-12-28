@@ -83,13 +83,13 @@ def build_time_series(
         .sort("bucket")
     )
 
-    vals = series["weighted_tries"].to_numpy().astype(float)
+    vals = series["attempts"].to_numpy().astype(float)
     mean = float(np.mean(vals))
     std = float(np.std(vals, ddof=0))  # population std for SPC control limits
     z_scores = (vals - mean) / std if std > 0 else np.zeros_like(vals)
 
     series = series.with_columns(
-        pl.col("weighted_tries")
+        pl.col("attempts")
         .rolling_mean(window_size=min(rolling_window, max(series.height, 1)), min_samples=1)
         .alias("rolling_mean"),
         pl.Series("z_score", z_scores),
@@ -147,7 +147,7 @@ def analyze_statistics(
             "and_or_ip_risk": {},
         }
 
-    vals = series["weighted_tries"].to_numpy().astype(float)
+    vals = series["attempts"].to_numpy().astype(float)
     n_buckets = int(vals.size)
     mean = float(np.mean(vals))
     var = float(np.var(vals, ddof=0))
@@ -200,12 +200,12 @@ def analyze_statistics(
     ip_stats = (
         fails.group_by("ip")
         .agg(
-            weighted_tries=pl.col("weight").sum(),
+            attempts=pl.len(),
             uniq_users=pl.col("user").drop_nulls().n_unique(),
         )
     )
     n_ips = int(ip_stats.height)
-    cond_a = ip_stats["weighted_tries"].to_numpy() >= ip_vol_threshold
+    cond_a = ip_stats["attempts"].to_numpy() >= ip_vol_threshold
     cond_b = ip_stats["uniq_users"].to_numpy() >= ip_users_threshold
     p_a = float(np.mean(cond_a)) if n_ips else 0.0
     p_b = float(np.mean(cond_b)) if n_ips else 0.0
@@ -256,7 +256,7 @@ def analyze_statistics(
         },
         "and_or_ip_risk": {
             "n_ips": n_ips,
-            "event_a_label": f"weighted_tries >= {ip_vol_threshold}",
+            "event_a_label": f"attempts >= {ip_vol_threshold}",
             "event_b_label": f"uniq_users >= {ip_users_threshold}",
             "vol_threshold": ip_vol_threshold,
             "users_threshold": ip_users_threshold,
@@ -289,7 +289,7 @@ def format_stats_summary(results: dict[str, Any]) -> str:
     lines = [
         f"Bucket width: {bm}m ({results['n_buckets']:,} intervals incl. quiet periods)",
         "",
-        "Descriptive stats (weighted failed tries per bucket):",
+        "Descriptive stats (deduplicated failed attempts per bucket):",
         f"  mean={d['mean']:.2f}, median={d['median']:.2f}, std={d['std']:.2f}, "
         f"p95={d['p95']:.1f}, max={d['max']}, skewness={d['skewness']:.2f}",
         f"  dispersion (Var/Mean) = {d['dispersion_ratio']:.2f}x  "
@@ -299,7 +299,7 @@ def format_stats_summary(results: dict[str, Any]) -> str:
         f"  buckets > 2σ ({s['ucl_2sigma']:.2f}): {s['anomalies_2sigma']}  |  "
         f"buckets > 3σ ({s['ucl_3sigma']:.2f}): {s['anomalies_3sigma']}",
         "",
-        f"Poisson vs. empirical probability of >= {thr} tries in a {bm}m bucket:",
+        f"Poisson vs. empirical probability of >= {thr} attempts in a {bm}m bucket:",
         f"  empirical P_obs(X >= {thr}):       {s['empirical_p_ge_threshold'] * 100:.2f}%",
         f"  Poisson global  (λ={p['lambda_global']:.2f}):    {p['p_ge_threshold_global'] * 100:.4f}%",
         f"  Poisson baseline (λ={p['lambda_baseline']:.2f}):   {p['p_ge_threshold_baseline'] * 100:.4f}%  (spikes excluded)",
@@ -337,7 +337,7 @@ def save_stats_outputs(
         series.write_parquet(series_path)
         saved.append(series_path)
 
-        anomalies = series.filter(pl.col("is_spc_anomaly")).sort("weighted_tries", descending=True)
+        anomalies = series.filter(pl.col("is_spc_anomaly")).sort("attempts", descending=True)
         if not anomalies.is_empty():
             anom_path = rep / "spc_anomalies.csv"
             anomalies.write_csv(anom_path)

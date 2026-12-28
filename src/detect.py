@@ -25,8 +25,8 @@ def find_brute_force(
             first_seen=pl.col("ts").min(),
             last_seen=pl.col("ts").max(),
         )
-        .filter(pl.col("weighted_tries") >= threshold)
-        .sort("weighted_tries", descending=True)
+        .filter(pl.col("attempts") >= threshold)
+        .sort("attempts", descending=True)
     )
 
 
@@ -49,7 +49,7 @@ def find_password_spraying(
             uniq_users=pl.col("user").n_unique(),
         )
         .with_columns(
-            (pl.col("weighted_tries") / pl.col("uniq_users")).alias("tries_per_user")
+            (pl.col("attempts") / pl.col("uniq_users")).alias("tries_per_user")
         )
         .filter(
             (pl.col("uniq_users") >= min_users)

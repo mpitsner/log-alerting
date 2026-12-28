@@ -21,7 +21,7 @@ def sweep_rules(
     spray_min_users = spray_min_users or [5, 10, 20]
 
     fails = attempts_df.filter(pl.col("outcome") == "failed")
-    total_weight = float(fails["weight"].sum()) if not fails.is_empty() else 1.0
+    total_attempts = float(fails.height) if not fails.is_empty() else 1.0
 
     if not fails.is_empty():
         span_days = max(
@@ -36,7 +36,7 @@ def sweep_rules(
     for w in bf_windows:
         for t in bf_thresholds:
             alerts = find_brute_force(attempts_df, window=w, threshold=t)
-            captured = float(alerts["weighted_tries"].sum()) if not alerts.is_empty() else 0.0
+            captured = float(alerts["attempts"].sum()) if not alerts.is_empty() else 0.0
             rows.append({
                 "rule_type": "brute_force",
                 "window": w,
@@ -44,13 +44,13 @@ def sweep_rules(
                 "total_alerts": alerts.height,
                 "alerts_per_day": round(alerts.height / span_days, 2),
                 "unique_ips": int(alerts["ip"].n_unique()) if not alerts.is_empty() else 0,
-                "attempt_share": round(captured / total_weight, 4),
+                "attempt_share": round(captured / total_attempts, 4),
             })
 
     for w in spray_windows:
         for k in spray_min_users:
             alerts = find_password_spraying(attempts_df, window=w, min_users=k)
-            captured = float(alerts["weighted_tries"].sum()) if not alerts.is_empty() else 0.0
+            captured = float(alerts["attempts"].sum()) if not alerts.is_empty() else 0.0
             rows.append({
                 "rule_type": "password_spraying",
                 "window": w,
@@ -58,7 +58,7 @@ def sweep_rules(
                 "total_alerts": alerts.height,
                 "alerts_per_day": round(alerts.height / span_days, 2),
                 "unique_ips": int(alerts["ip"].n_unique()) if not alerts.is_empty() else 0,
-                "attempt_share": round(captured / total_weight, 4),
+                "attempt_share": round(captured / total_attempts, 4),
             })
 
     return pl.DataFrame(rows)
@@ -149,7 +149,7 @@ def format_actionable_summary(
         for row in spray_alerts.head(5).iter_rows(named=True):
             lines.append(
                 f"    - {row['ip']} at {row['ts']:%Y-%m-%d %H:%M}: "
-                f"{row['uniq_users']} users ({row['tries_per_user']:.1f} tries/user)"
+                f"{row['uniq_users']} users, {row['attempts']} att ({row['tries_per_user']:.2f} att/user)"
             )
     lines.append(f"  Distributed waves (10m, >=5): {waves.height:,}")
     if not waves.is_empty():
@@ -169,7 +169,7 @@ def format_actionable_summary(
     if fails.is_empty():
         return "\n".join(lines)
 
-    total_weight = float(fails["weight"].sum())
+    total_attempts = float(fails.height)
     accepted_ips = set(accepted["ip"].to_list()) if not accepted.is_empty() else set()
     bf_counts = (
         bf_alerts.group_by("ip").agg(bf_count=pl.len())
@@ -188,35 +188,35 @@ def format_actionable_summary(
         )
         .join(bf_counts, on="ip", how="left")
         .with_columns(pl.col("bf_count").fill_null(0))
-        .sort("weighted_tries", descending=True)
+        .sort("attempts", descending=True)
         .head(top_ips)
     )
 
     ip_top_users = (
         fails.filter(pl.col("user").is_not_null())
         .group_by(["ip", "user"])
-        .agg(tries=pl.col("weight").sum())
-        .sort(["ip", "tries"], descending=[False, True])
+        .agg(att=pl.len())
+        .sort(["ip", "att"], descending=[False, True])
         .group_by("ip")
-        .agg(top_user=pl.col("user").first(), top_user_tries=pl.col("tries").first())
+        .agg(top_user=pl.col("user").first(), top_user_att=pl.col("att").first())
     )
     ip_summary = (
         ip_summary.join(ip_top_users, on="ip", how="left")
-        .sort("weighted_tries", descending=True)
+        .sort("attempts", descending=True)
     )
 
-    shown_share = float(ip_summary["weighted_tries"].sum()) / total_weight * 100
+    shown_share = float(ip_summary["attempts"].sum()) / total_attempts * 100
     ip_width = max(15, *(len(ip) for ip in ip_summary["ip"].to_list()))
     lines.append("")
     lines.append(
         f"Top offender IPs (showing {ip_summary.height} of {int(fails['ip'].n_unique())}, "
-        f"{shown_share:.1f}% of failed tries):"
+        f"{shown_share:.1f}% of failed attempts):"
     )
     for rank, row in enumerate(ip_summary.iter_rows(named=True), start=1):
-        share = row["weighted_tries"] / total_weight * 100
+        share = row["attempts"] / total_attempts * 100
         top_u = row["top_user"]
         target = (
-            f"top={top_u!r} ({row['top_user_tries']})"
+            f"top={top_u!r} ({row['top_user_att']})"
             if top_u is not None
             else "top=<unknown>"
         )
@@ -224,7 +224,7 @@ def format_actionable_summary(
         flags = " [ACCEPTED LOGIN]" if row["ip"] in accepted_ips else ""
         bf_label = f"BF:{row['bf_count']}" if row["bf_count"] else "BF:0"
         lines.append(
-            f"  {rank:>2}. {row['ip']:<{ip_width}}  {row['weighted_tries']:>4} tries ({row['attempts']:>3} att, {share:>4.1f}%)  "
+            f"  {rank:>2}. {row['ip']:<{ip_width}}  {row['attempts']:>4} att ({row['weighted_tries']:>4} raw, {share:>4.1f}%)  "
             f"{bf_label:<5}  {target} ({extra_users})  {_format_span(row['first_seen'], row['last_seen'])}{flags}"
         )
 
@@ -232,21 +232,21 @@ def format_actionable_summary(
     user_summary = (
         fails.filter(pl.col("user").is_not_null())
         .group_by("user")
-        .agg(weighted_tries=pl.col("weight").sum(), uniq_ips=pl.col("ip").n_unique())
-        .sort("weighted_tries", descending=True)
+        .agg(attempts=pl.len(), uniq_ips=pl.col("ip").n_unique())
+        .sort("attempts", descending=True)
         .head(top_users)
     )
-    null_user_tries = int(fails.filter(pl.col("user").is_null())["weight"].sum())
+    null_user_att = int(fails.filter(pl.col("user").is_null()).height)
     if not user_summary.is_empty():
         lines.append("")
         lines.append("Top targeted usernames:")
         for row in user_summary.iter_rows(named=True):
-            share = row["weighted_tries"] / total_weight * 100
+            share = row["attempts"] / total_attempts * 100
             lines.append(
-                f"  - {row['user']:<12}  {row['weighted_tries']:>4} tries ({share:>4.1f}%)  from {row['uniq_ips']} IP(s)"
+                f"  - {row['user']:<12}  {row['attempts']:>4} att ({share:>4.1f}%)  from {row['uniq_ips']} IP(s)"
             )
-        if null_user_tries:
-            lines.append(f"  - <unknown>     {null_user_tries:>4} tries ({null_user_tries / total_weight * 100:>4.1f}%)")
+        if null_user_att:
+            lines.append(f"  - <unknown>     {null_user_att:>4} att ({null_user_att / total_attempts * 100:>4.1f}%)")
 
     # Accepted logins (always worth surfacing in an auth summary)
     if not accepted.is_empty():
