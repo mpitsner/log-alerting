@@ -31,4 +31,17 @@ python -m src.run_pipeline --no-plots
 
 ## Outputs
 
-`reports/SSH/` contains rule alert CSVs, `brute_force_incidents.csv`, `rule_sweep.csv`, `spc_anomalies.csv`, `stats_summary.json`, `analytics.json`, `rule_grid.csv`, and `hourly.csv`. Five PNG figures are written under `reports/SSH/figures/`. `data/processed/SSH/` contains `events.parquet`, `unparsed.parquet`, `attempts.parquet`, and the time series.
+`reports/SSH/` contains rule alert CSVs, `brute_force_incidents.csv`, `rule_sweep.csv`, `spc_anomalies.csv`, `stats_summary.json`, `analytics.json`, `paper_analytics.md`, `rule_grid.csv`, and `hourly.csv`. The general diagnostic figures are written under `reports/SSH/figures/`.
+
+The six figures used in the paper are generated on every normal pipeline run under `reports/SSH/paper_figures/`:
+
+1. `fig1_workflow.png` — analysis workflow
+2. `fig2_daily.png` — failed guesses per day
+3. `fig3_concentration.png` — concentration of guesses by source address
+4. `fig4_correlation.png` — correlations between hourly measures
+5. `fig5_forecast.png` — actual and AR-predicted hourly guesses
+6. `fig6_threshold.png` — incident volume and coverage by threshold
+
+`python -m src.run_pipeline --no-plots` still parses the log, computes detections, sweeps, statistics, and paper analytics, and writes their CSV, JSON, Markdown, and Parquet outputs. It skips both sets of PNG figures: the general diagnostics in `reports/SSH/figures/` and the six paper figures in `reports/SSH/paper_figures/`.
+
+`data/processed/SSH/` contains `events.parquet`, `unparsed.parquet`, `attempts.parquet`, and the time series.

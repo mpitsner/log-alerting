@@ -13,9 +13,8 @@ from src.detect import (
 )
 from src.evaluate import format_actionable_summary, format_sweep_summary, sweep_rules
 from src.parse import parse_openssh_log
-from src.stats_model import analyze_statistics, format_stats_summary, save_stats_outputs
-from src.visualize import generate_all_figures
 from src.analytics import main as run_paper_analytics
+from src.paper_figures import main as run_paper_figures
 
 
 def main() -> None:
@@ -87,31 +86,15 @@ def main() -> None:
     saved_reports.append(sweep_path)
     print(format_sweep_summary(sweep_df))
 
-    print("\n=== 5. Statistics & probability modeling ===")
-    series, stats_results = analyze_statistics(attempts_df, bucket_minutes=args.bucket_minutes)
-    saved_stats = save_stats_outputs(series, stats_results, processed_dir=processed_dir, reports_dir=reports_dir)
-    saved_reports.extend(p for p in saved_stats if p.parent == reports_dir)
-    print(format_stats_summary(stats_results))
-
-    if not args.no_plots:
-        print("\n=== 6. Generating visualizations ===")
-        figures = generate_all_figures(
-            attempts_df=attempts_df,
-            bf_alerts=bf,
-            sweep_df=sweep_df,
-            series=series,
-            stats_results=stats_results,
-            figures_dir=reports_dir / "figures",
-        )
-        print(f"Generated {len(figures)} figure(s) in {reports_dir / 'figures'}")
-        saved_reports.extend(figures)
-
-    print("\n=== 7. Paper analytics (descriptive, diagnostic, predictive, prescriptive) ===")
+    print("\n=== 5. Statistics, probability modelling, visualisation ===")
     import sys
     old_argv = sys.argv
     try:
         sys.argv = [old_argv[0], "--attempts", str(processed_dir / "attempts.parquet"), "--reports-dir", str(reports_dir)]
         run_paper_analytics()
+        if not args.no_plots:
+            print("\n=== 8. Generating paper figures ===")
+            run_paper_figures()
     finally:
         sys.argv = old_argv
 
