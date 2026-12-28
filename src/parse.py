@@ -38,7 +38,7 @@ MSG_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         "preauth_close",
         re.compile(
             r"^(?:Connection closed|Disconnected) (?:by|from) (?:(?:authenticating|invalid) user (?P<user>.*?)\s+)?"
-            r"(?P<ip>\S+) port (?P<port>\d+).*\[preauth\]"
+            r"(?P<ip>\S+)(?:\s+port (?P<port>\d+))?.*\[preauth\]"
         ),
     ),
     (
@@ -168,19 +168,20 @@ def assign_timestamps(rows: list[dict[str, object]], anchor_year: int) -> list[d
 def summarize_unparsed(unparsed_df: pl.DataFrame, top_n: int = 10) -> pl.DataFrame:
     """Mask IPs and numbers in unmatched sshd messages to rank missing templates."""
     if unparsed_df.is_empty():
-        return pl.DataFrame({"template": [], "count": []})
+        return pl.DataFrame(schema={"template": pl.String, "count": pl.UInt32})
 
+    text_col = "msg" if "msg" in unparsed_df.columns else "raw_line"
     return (
-        unparsed_df.select("msg")
+        unparsed_df.select(text_col)
         .with_columns(
-            pl.col("msg")
+            pl.col(text_col)
             .str.replace_all(IP_MASK_RE.pattern, "<IP>")
             .str.replace_all(NUM_MASK_RE.pattern, "<NUM>")
             .alias("template")
         )
         .group_by("template")
-        .len()
-        .sort("len", descending=True)
+        .len("count")
+        .sort("count", descending=True)
         .head(top_n)
     )
 
@@ -243,4 +244,4 @@ def parse_openssh_log(
 
 
 if __name__ == "__main__":
-    parse_openssh_log("data/raw/OpenSSH_2k.log", "data/processed", anchor_year=2016)
+    parse_openssh_log("data/raw/SSH.log", "data/processed/SSH", anchor_year=2016)

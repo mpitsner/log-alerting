@@ -349,7 +349,7 @@ def generate_all_figures(
 
 
 def run_visualize(
-    attempts_path: str | Path = "data/processed/attempts.parquet",
+    attempts_path: str | Path = "data/processed/SSH/attempts.parquet",
     sweep_path: str | Path = "reports/rule_sweep.csv",
     figures_dir: str | Path = "reports/figures",
     bucket_minutes: int | None = None,

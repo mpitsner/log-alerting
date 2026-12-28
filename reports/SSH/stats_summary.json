@@ -4,54 +4,54 @@
   "n_buckets": 684,
   "alert_threshold": 10,
   "descriptive": {
-    "mean": 284.5716,
-    "median": 27.0,
-    "std": 521.1235,
-    "variance": 271569.701,
+    "mean": 503.8465,
+    "median": 32.0,
+    "std": 990.2476,
+    "variance": 980590.3814,
     "min": 0,
-    "p95": 1602.1,
-    "max": 2530,
-    "skewness": 2.061,
-    "dispersion_ratio": 954.31
+    "p95": 2656.7,
+    "max": 5638,
+    "skewness": 2.417,
+    "dispersion_ratio": 1946.21
   },
   "spc": {
     "z_threshold": 3.0,
-    "ucl_2sigma": 1326.82,
-    "ucl_3sigma": 1847.94,
-    "anomalies_2sigma": 59,
-    "anomalies_3sigma": 8,
-    "empirical_p_ge_threshold": 0.7237
+    "ucl_2sigma": 2484.34,
+    "ucl_3sigma": 3474.59,
+    "anomalies_2sigma": 42,
+    "anomalies_3sigma": 21,
+    "empirical_p_ge_threshold": 0.7398
   },
   "poisson": {
-    "lambda_global": 284.5716,
-    "lambda_baseline": 260.6139,
+    "lambda_global": 503.8465,
+    "lambda_baseline": 384.1403,
     "p_ge_threshold_global": 1.0,
     "p_ge_threshold_baseline": 1.0
   },
   "monte_carlo": {
     "n_simulations": 10000,
     "seed": 42,
-    "baseline_lambda": 260.6139,
-    "mean_simulated_peak": 312.59,
-    "p95_simulated_peak": 324.0,
-    "p99_simulated_peak": 331.0,
-    "observed_peak": 2530,
+    "baseline_lambda": 384.1403,
+    "mean_simulated_peak": 446.99,
+    "p95_simulated_peak": 461.0,
+    "p99_simulated_peak": 468.0,
+    "observed_peak": 5638,
     "p_any_bucket_ge_threshold": 1.0,
     "p_peak_ge_observed": 0.0
   },
   "and_or_ip_risk": {
-    "n_ips": 1176,
+    "n_ips": 1008,
     "event_a_label": "attempts >= 10",
     "event_b_label": "uniq_users >= 3",
     "vol_threshold": 10,
     "users_threshold": 3,
-    "count_a": 267,
-    "count_b": 253,
-    "count_and": 183,
-    "count_or": 337,
-    "p_a": 0.227,
-    "p_b": 0.2151,
-    "p_and": 0.1556,
-    "p_or": 0.2866
+    "count_a": 296,
+    "count_b": 251,
+    "count_and": 185,
+    "count_or": 362,
+    "p_a": 0.2937,
+    "p_b": 0.249,
+    "p_and": 0.1835,
+    "p_or": 0.3591
   }
 }

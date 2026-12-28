@@ -15,15 +15,16 @@ from src.evaluate import format_actionable_summary, format_sweep_summary, sweep_
 from src.parse import parse_openssh_log
 from src.stats_model import analyze_statistics, format_stats_summary, save_stats_outputs
 from src.visualize import generate_all_figures
+from src.analytics import main as run_paper_analytics
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="SSH brute-force alert tuning pipeline")
-    parser.add_argument("--input", default="data/raw/OpenSSH_2k.log", help="Path to raw SSH/syslog file")
+    parser = argparse.ArgumentParser(description="SSH brute-force alert tuning pipeline for the Loghub SSH.log dataset")
+    parser.add_argument("--input", default="data/raw/SSH.log", help="Path to the project's SSH.log dataset")
     parser.add_argument("--anchor-year", type=int, default=2016, help="Starting year for syslog lines")
     parser.add_argument("--processed-dir", default=None, help="Output dir for Parquet files (defaults to data/processed/<log_stem>)")
     parser.add_argument("--reports-dir", default=None, help="Output dir for CSV/JSON/PNG outputs (defaults to reports/<log_stem>)")
-    parser.add_argument("--gap-seconds", type=int, default=5, help="Max gap to merge duplicate lines")
+    parser.add_argument("--gap-seconds", type=int, default=120, help="Session silence boundary used by the paper")
     parser.add_argument("--bucket-minutes", type=int, default=None, help="Time-series bucket size in minutes (auto if omitted)")
     parser.add_argument("--no-plots", action="store_true", help="Skip generating Matplotlib PNG charts")
     args = parser.parse_args()
@@ -104,6 +105,15 @@ def main() -> None:
         )
         print(f"Generated {len(figures)} figure(s) in {reports_dir / 'figures'}")
         saved_reports.extend(figures)
+
+    print("\n=== 7. Paper analytics (descriptive, diagnostic, predictive, prescriptive) ===")
+    import sys
+    old_argv = sys.argv
+    try:
+        sys.argv = [old_argv[0], "--attempts", str(processed_dir / "attempts.parquet"), "--reports-dir", str(reports_dir)]
+        run_paper_analytics()
+    finally:
+        sys.argv = old_argv
 
     print("\nSaved reports:")
     for p in saved_reports:

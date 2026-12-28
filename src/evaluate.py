@@ -340,8 +340,8 @@ def format_sweep_summary(sweep_df: pl.DataFrame) -> str:
 
 
 def run_evaluation(
-    attempts_path: str | Path = "data/processed/attempts.parquet",
-    reports_dir: str | Path = "reports",
+    attempts_path: str | Path = "data/processed/SSH/attempts.parquet",
+    reports_dir: str | Path = "reports/SSH",
 ) -> pl.DataFrame:
     attempts_df = pl.read_parquet(attempts_path)
     out = Path(reports_dir)

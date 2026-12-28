@@ -359,7 +359,7 @@ def save_stats_outputs(
 
 
 def run_stats_analysis(
-    attempts_path: str | Path = "data/processed/attempts.parquet",
+    attempts_path: str | Path = "data/processed/SSH/attempts.parquet",
     processed_dir: str | Path = "data/processed",
     reports_dir: str | Path = "reports",
     bucket_minutes: int | None = None,
