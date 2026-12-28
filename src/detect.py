@@ -1,6 +1,73 @@
 from __future__ import annotations
 
+import re
+
 import polars as pl
+
+_DURATION_RE = re.compile(r"^(?P<val>\d+)(?P<unit>[smhd])$")
+
+
+def _window_to_duration(window: str) -> pl.Expr:
+    """Convert a Polars duration string like '5m' or '1h' into a pl.duration expression."""
+    m = _DURATION_RE.match(window.strip())
+    if not m:
+        raise ValueError(f"Unsupported window duration: {window!r}")
+    val = int(m.group("val"))
+    unit = m.group("unit")
+    if unit == "s":
+        return pl.duration(seconds=val)
+    if unit == "m":
+        return pl.duration(minutes=val)
+    if unit == "h":
+        return pl.duration(hours=val)
+    return pl.duration(days=val)
+
+
+def merge_alert_incidents(
+    alerts_df: pl.DataFrame,
+    group_cols: list[str],
+    window: str,
+) -> pl.DataFrame:
+    """Merge consecutive/adjacent alert buckets for the same entity into single incidents."""
+    if alerts_df.is_empty():
+        return pl.DataFrame()
+
+    max_gap = _window_to_duration(window)
+    has_seen = "first_seen" in alerts_df.columns and "last_seen" in alerts_df.columns
+    start_expr = pl.col("first_seen").min() if has_seen else pl.col("ts").min()
+    end_expr = pl.col("last_seen").max() if has_seen else pl.col("ts").max()
+
+    aggs: list[pl.Expr] = [
+        start_expr.alias("start_ts"),
+        end_expr.alias("end_ts"),
+        pl.len().alias("buckets"),
+        pl.col("attempts").sum().alias("attempts"),
+        pl.col("weighted_tries").sum().alias("weighted_tries"),
+    ]
+    if "uniq_users" in alerts_df.columns:
+        aggs.append(pl.col("uniq_users").max().alias("max_uniq_users"))
+
+    return (
+        alerts_df.sort([*group_cols, "ts"])
+        .with_columns(
+            (
+                (pl.col("ts").diff().over(group_cols) > max_gap)
+                .fill_null(True)
+            ).alias("new_incident")
+        )
+        .with_columns(
+            pl.col("new_incident").cum_sum().over(group_cols).alias("incident_id")
+        )
+        .group_by([*group_cols, "incident_id"])
+        .agg(aggs)
+        .with_columns(
+            ((pl.col("end_ts") - pl.col("start_ts")).dt.total_seconds() / 60.0)
+            .round(2)
+            .alias("duration_minutes")
+        )
+        .drop("incident_id")
+        .sort("attempts", descending=True)
+    )
 
 
 def _failed_only(attempts_df: pl.DataFrame) -> pl.DataFrame:

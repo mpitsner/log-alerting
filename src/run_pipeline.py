@@ -9,6 +9,7 @@ from src.detect import (
     find_distributed_waves,
     find_fail_then_accept,
     find_password_spraying,
+    merge_alert_incidents,
 )
 from src.evaluate import format_actionable_summary, format_sweep_summary, sweep_rules
 from src.parse import parse_openssh_log
@@ -49,16 +50,21 @@ def main() -> None:
 
     print("\n=== 3. Detection & offender summary ===")
     bf = find_brute_force(attempts_df, window="5m", threshold=10)
+    bf_inc = merge_alert_incidents(bf, ["ip", "user"], window="5m")
     spray = find_password_spraying(attempts_df, window="15m", min_users=5)
     waves = find_distributed_waves(attempts_df, window="10m", min_ips=5)
     fta = find_fail_then_accept(attempts_df, lookback_minutes=15)
 
-    print(format_actionable_summary(attempts_df, bf, spray, waves, fta))
+    print(format_actionable_summary(attempts_df, bf, spray, waves, fta, bf_incidents=bf_inc))
 
     saved_reports: list[Path] = []
     if not bf.is_empty():
         p = reports_dir / "brute_force_alerts.csv"
         bf.write_csv(p)
+        saved_reports.append(p)
+    if not bf_inc.is_empty():
+        p = reports_dir / "brute_force_incidents.csv"
+        bf_inc.write_csv(p)
         saved_reports.append(p)
     if not spray.is_empty():
         p = reports_dir / "password_spraying_alerts.csv"

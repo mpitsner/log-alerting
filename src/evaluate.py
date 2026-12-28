@@ -4,7 +4,7 @@ from pathlib import Path
 
 import polars as pl
 
-from src.detect import find_brute_force, find_password_spraying
+from src.detect import find_brute_force, find_password_spraying, merge_alert_incidents
 
 
 def sweep_rules(
@@ -24,25 +24,31 @@ def sweep_rules(
     total_attempts = float(fails.height) if not fails.is_empty() else 1.0
 
     if not fails.is_empty():
-        span_days = max(
-            (fails["ts"].max() - fails["ts"].min()).total_seconds() / 86400.0,
-            1.0,
+        span_hours = max(
+            (fails["ts"].max() - fails["ts"].min()).total_seconds() / 3600.0,
+            1.0 / 60.0,
         )
     else:
-        span_days = 1.0
+        span_hours = 1.0
+    span_days = span_hours / 24.0
 
     rows: list[dict[str, object]] = []
 
     for w in bf_windows:
         for t in bf_thresholds:
             alerts = find_brute_force(attempts_df, window=w, threshold=t)
+            incidents = merge_alert_incidents(alerts, ["ip", "user"], window=w)
             captured = float(alerts["attempts"].sum()) if not alerts.is_empty() else 0.0
             rows.append({
                 "rule_type": "brute_force",
                 "window": w,
                 "threshold": t,
                 "total_alerts": alerts.height,
+                "incidents": incidents.height,
+                "alerts_per_hour": round(alerts.height / span_hours, 2),
                 "alerts_per_day": round(alerts.height / span_days, 2),
+                "incidents_per_day": round(incidents.height / span_days, 2),
+                "span_hours": round(span_hours, 2),
                 "unique_ips": int(alerts["ip"].n_unique()) if not alerts.is_empty() else 0,
                 "attempt_share": round(captured / total_attempts, 4),
             })
@@ -50,13 +56,18 @@ def sweep_rules(
     for w in spray_windows:
         for k in spray_min_users:
             alerts = find_password_spraying(attempts_df, window=w, min_users=k)
+            incidents = merge_alert_incidents(alerts, ["ip"], window=w)
             captured = float(alerts["attempts"].sum()) if not alerts.is_empty() else 0.0
             rows.append({
                 "rule_type": "password_spraying",
                 "window": w,
                 "threshold": k,
                 "total_alerts": alerts.height,
+                "incidents": incidents.height,
+                "alerts_per_hour": round(alerts.height / span_hours, 2),
                 "alerts_per_day": round(alerts.height / span_days, 2),
+                "incidents_per_day": round(incidents.height / span_days, 2),
+                "span_hours": round(span_hours, 2),
                 "unique_ips": int(alerts["ip"].n_unique()) if not alerts.is_empty() else 0,
                 "attempt_share": round(captured / total_attempts, 4),
             })
@@ -110,6 +121,7 @@ def format_actionable_summary(
     spray_alerts: pl.DataFrame,
     waves: pl.DataFrame,
     fta: pl.DataFrame,
+    bf_incidents: pl.DataFrame | None = None,
     top_ips: int = 10,
     top_users: int = 5,
     max_accepted: int = 5,
@@ -118,29 +130,49 @@ def format_actionable_summary(
     fails = attempts_df.filter(pl.col("outcome") == "failed")
     accepted = attempts_df.filter(pl.col("outcome") == "accepted").sort("ts")
     lines: list[str] = []
+    span_hours = 0.0
 
     if not attempts_df.is_empty():
         ts_min, ts_max = attempts_df["ts"].min(), attempts_df["ts"].max()
-        hours = (ts_max - ts_min).total_seconds() / 3600.0
+        span_hours = max((ts_max - ts_min).total_seconds() / 3600.0, 1.0 / 60.0)
         uniq_fail_ips = int(fails["ip"].n_unique()) if not fails.is_empty() else 0
         uniq_fail_users = int(fails["user"].drop_nulls().n_unique()) if not fails.is_empty() else 0
         lines.append(
-            f"Time window:   {ts_min:%Y-%m-%d %H:%M:%S} -> {ts_max:%Y-%m-%d %H:%M:%S} ({hours:.1f}h)"
+            f"Time window:   {ts_min:%Y-%m-%d %H:%M:%S} -> {ts_max:%Y-%m-%d %H:%M:%S} ({span_hours:.1f}h)"
         )
         lines.append(
             f"Failing scope: {uniq_fail_ips:,} unique IPs | {uniq_fail_users:,} unique usernames | "
             f"{accepted.height:,} accepted login(s)"
         )
 
-    # Default detections with concrete highlights when alerts exist
+    # Default detections with merged incident counts & true rates
+    if bf_incidents is None and not bf_alerts.is_empty():
+        bf_incidents = merge_alert_incidents(bf_alerts, ["ip", "user"], window="5m")
+    bf_inc_count = bf_incidents.height if bf_incidents is not None else 0
     bf_ips = int(bf_alerts["ip"].n_unique()) if not bf_alerts.is_empty() else 0
     spray_ips = int(spray_alerts["ip"].n_unique()) if not spray_alerts.is_empty() else 0
+    extrap_tag = " extrap." if 0 < span_hours < 24.0 else ""
+
     lines.append("")
     lines.append("Detections:")
+    bf_rate = ""
+    if bf_alerts.height and span_hours > 0:
+        span_days = span_hours / 24.0
+        bf_rate = (
+            f" | {bf_inc_count / span_hours:.2f} inc/h "
+            f"({bf_inc_count / span_days:.1f} inc/day{extrap_tag})"
+        )
     lines.append(
-        f"  Brute force (5m, >=10):      {bf_alerts.height:,}"
-        + (f" ({bf_ips:,} unique IPs)" if bf_ips else "")
+        f"  Brute force (5m, >=10):      {bf_alerts.height:,} buckets -> {bf_inc_count:,} incident(s)"
+        + (f" ({bf_ips:,} IPs{bf_rate})" if bf_ips else "")
     )
+    if bf_incidents is not None and not bf_incidents.is_empty():
+        for row in bf_incidents.head(5).iter_rows(named=True):
+            lines.append(
+                f"    - {row['ip']} -> user={row['user']!r}: {row['attempts']} att "
+                f"over {row['duration_minutes']:.1f}m ({row['buckets']} bucket(s), "
+                f"{_format_span(row['start_ts'], row['end_ts'])})"
+            )
     lines.append(
         f"  Password spraying (15m, >=5): {spray_alerts.height:,}"
         + (f" ({spray_ips:,} unique IPs)" if spray_ips else "")
@@ -276,23 +308,32 @@ def format_sweep_summary(sweep_df: pl.DataFrame) -> str:
             continue
 
         min_alerts, max_alerts = int(active["total_alerts"].min()), int(active["total_alerts"].max())
+        min_inc, max_inc = int(active["incidents"].min()), int(active["incidents"].max())
         min_ips, max_ips = int(active["unique_ips"].min()), int(active["unique_ips"].max())
         min_cov, max_cov = float(active["attempt_share"].min()) * 100, float(active["attempt_share"].max()) * 100
         lines.append(
             f"{rule_type}: {active.height}/{sub.height} rules triggered | "
-            f"alerts: {min_alerts}-{max_alerts} | IPs: {min_ips}-{max_ips} | "
-            f"coverage: {min_cov:.1f}%-{max_cov:.1f}%"
+            f"alerts: {min_alerts}-{max_alerts} | incidents: {min_inc}-{max_inc} | "
+            f"IPs: {min_ips}-{max_ips} | coverage: {min_cov:.1f}%-{max_cov:.1f}%"
         )
 
-        tightest = active.sort(["total_alerts", "attempt_share"], descending=[False, True]).row(0, named=True)
-        broadest = active.sort(["attempt_share", "total_alerts"], descending=[True, False]).row(0, named=True)
+        tightest = active.sort(["incidents", "total_alerts", "attempt_share"], descending=[False, False, True]).row(0, named=True)
+        broadest = active.sort(["attempt_share", "incidents"], descending=[True, False]).row(0, named=True)
         lines.append(
             f"  fewest alerts:   {tightest['window']} >={tightest['threshold']} "
-            f"({tightest['total_alerts']} alerts, {tightest['unique_ips']} IPs, {tightest['attempt_share'] * 100:.1f}% coverage)"
+            f"({tightest['total_alerts']} alerts / {tightest['incidents']} inc, "
+            f"{tightest['alerts_per_hour']:.2f}/h, {tightest['attempt_share'] * 100:.1f}% coverage)"
         )
         lines.append(
             f"  broadest cover:  {broadest['window']} >={broadest['threshold']} "
-            f"({broadest['total_alerts']} alerts, {broadest['unique_ips']} IPs, {broadest['attempt_share'] * 100:.1f}% coverage)"
+            f"({broadest['total_alerts']} alerts / {broadest['incidents']} inc, "
+            f"{broadest['alerts_per_hour']:.2f}/h, {broadest['attempt_share'] * 100:.1f}% coverage)"
+        )
+
+    span_h = float(sweep_df["span_hours"][0]) if "span_hours" in sweep_df.columns else 0.0
+    if 0 < span_h < 24.0:
+        lines.append(
+            f"Note: daily rates in rule_sweep.csv are extrapolated from {span_h:.2f}h (prefer alerts_per_hour)."
         )
 
     return "\n".join(lines)
