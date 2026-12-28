@@ -252,7 +252,7 @@ def format_terminal_summary(results: dict) -> str:
         f"Diagnostic: guess/address correlation r={diag['correlation']['pearson_log'][0][1]:.2f}; Monte Carlo peak p≤{diag['burst_test']['p_value_upper_bound']:.4f}.",
         f"Predictive: AR({forecast['best_order']}) test MSE {forecast['test_mse_ar']:.2f} vs last-hour {forecast['test_mse_last_hour']:.2f}; early-warning test n={warning['n_test']}, majority accuracy {warning['majority_accuracy']:.1%}.",
         f"Prescriptive (≤10 incidents/day): {rule}",
-        "Paper comparison: key reported counts and six-guess coverage checks match; see reports/SSH/paper_analytics.md for details.",
+        "Paper number check: see reports/SSH/paper_check.md.",
     ])
 
 
